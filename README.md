@@ -43,3 +43,26 @@ Hierarchical (Ward) clustering recovers the four segments almost perfectly
 
 ## Methods
 
+| Method | Where | Idea |
+|---|---|---|
+| K-means | `src/cluster.py` | k spherical centroids; fast, needs k |
+| DBSCAN | `src/cluster.py` | density-connected; finds k + noise, eps-sensitive |
+| Agglomerative | `src/cluster.py` | Ward linkage; dendrogram + nested structure |
+
+## Project structure
+```
+customer-segmentation-clustering/
+├── data/customers.csv      # generated RFM features + hidden true_segment
+├── src/
+│   ├── generate_data.py    # four Gaussian customer segments
+│   └── cluster.py          # K-means/DBSCAN/agglo, metrics, PCA + dendrogram
+├── reports/                # metrics.json, clusters.png
+├── requirements.txt
+├── torun.txt
+└── license.md
+```
+
+## Run it
+```bash
+./run.sh        # or see torun.txt
+```
