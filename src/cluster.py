@@ -1,34 +1,61 @@
-"""Customer segmentation with K-means.
+"""Customer segmentation: K-means vs DBSCAN vs hierarchical.
 
-Cluster the standardized RFM features with K-means and report internal metrics
-that need no labels (silhouette, Davies-Bouldin).
+Each algorithm clusters the standardized RFM features. We report internal
+metrics that need no labels (silhouette, Davies-Bouldin) and the Adjusted Rand
+Index against the planted segments to show which method recovers the truth.
 """
 from pathlib import Path
 
 import pandas as pd
-from sklearn.cluster import KMeans
+from sklearn.cluster import DBSCAN, AgglomerativeClustering, KMeans
 from sklearn.metrics import (adjusted_rand_score, davies_bouldin_score,
                              silhouette_score)
 from sklearn.preprocessing import StandardScaler
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data" / "customers.csv"
-FEATURES = ["recency_days", "frequency", "monetary"]
+FEATURES = ["recency_days", "frequency", "monetary",
+            "tenure_months", "avg_basket"]
+
+
+def score(name, labels, Xs, y_true):
+    mask = labels != -1  # ignore DBSCAN noise for internal metrics
+    n_clusters = len(set(labels[mask]))
+    out = {"n_clusters": int(n_clusters),
+           "noise_frac": round(float((labels == -1).mean()), 4),
+           "ari": round(float(adjusted_rand_score(y_true, labels)), 4)}
+    if n_clusters > 1:
+        out["silhouette"] = round(float(silhouette_score(Xs[mask], labels[mask])), 4)
+        out["davies_bouldin"] = round(float(davies_bouldin_score(Xs[mask], labels[mask])), 4)
+    return out
 
 
 def main():
     df = pd.read_csv(DATA)
+    y_true = df["true_segment"].to_numpy()
     X = df[FEATURES].to_numpy()
     Xs = StandardScaler().fit_transform(X)
     k = df["true_segment"].nunique()
 
-    y_true = df["true_segment"].to_numpy()
-    labels = KMeans(n_clusters=k, n_init=10, random_state=23).fit_predict(Xs)
-    sil = silhouette_score(Xs, labels)
-    dbi = davies_bouldin_score(Xs, labels)
-    ari = adjusted_rand_score(y_true, labels)
-    print(f"{len(df):,} customers, k={k}")
-    print(f"kmeans  silhouette={sil:.3f}  DBI={dbi:.3f}  ARI={ari:.3f}")
+    models = {
+        "kmeans": KMeans(n_clusters=k, n_init=10, random_state=23).fit_predict(Xs),
+        "dbscan": DBSCAN(eps=0.5, min_samples=5).fit_predict(Xs),
+        "agglomerative": AgglomerativeClustering(n_clusters=k).fit_predict(Xs),
+    }
+
+    results = {name: score(name, labels, Xs, y_true)
+               for name, labels in models.items()}
+
+    print(f"{len(df):,} customers, {k} true segments\n")
+    print(f"{'method':<14} {'clusters':>8} {'silhouette':>11} "
+          f"{'DBI':>7} {'ARI':>7}")
+    for name, m in results.items():
+        print(f"{name:<14} {m['n_clusters']:>8} "
+              f"{m.get('silhouette', float('nan')):>11.3f} "
+              f"{m.get('davies_bouldin', float('nan')):>7.3f} "
+              f"{m['ari']:>7.3f}")
+    best = max(results, key=lambda n: results[n]["ari"])
+    print(f"\nBest match to true segments: {best} (ARI={results[best]['ari']})")
 
 
 if __name__ == "__main__":
