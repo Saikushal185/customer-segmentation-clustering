@@ -66,3 +66,7 @@ customer-segmentation-clustering/
 ```bash
 ./run.sh        # or see torun.txt
 ```
+
+**Production swap**: scale to mini-batch K-means or HDBSCAN for large customer
+bases, choose k via the elbow/silhouette sweep, and feed cluster IDs as
+features into downstream churn/LTV models.
