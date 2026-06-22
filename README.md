@@ -18,3 +18,28 @@ ground-truth segments.
 
 ## Demo
 
+```text
+$ python3 src/cluster.py
+1,600 customers, 4 true segments
+
+method         clusters  silhouette     DBI     ARI
+kmeans                4       0.438   0.847   0.934
+dbscan                7       0.379   0.817   0.716
+agglomerative         4       0.431   0.859   0.957
+
+Best match to true segments: agglomerative (ARI=0.9571)
+
+Cluster profiles (agglomerative):
+   recency_days  frequency  monetary  tenure_months  avg_basket
+0          25.4       17.9    1308.1           30.0        72.7   <- Loyal
+1         120.4        6.1     550.9           33.7        59.2   <- At-Risk
+2          39.6       13.9     480.8           16.0        33.7   <- Bargain
+3           8.7       31.8    2327.3           40.3        95.7   <- Champions
+```
+
+Hierarchical (Ward) clustering recovers the four segments almost perfectly
+(ARI 0.96); the profile table reads straight off as marketing personas.
+`reports/clusters.png` shows the PCA scatter and a dendrogram.
+
+## Methods
+
