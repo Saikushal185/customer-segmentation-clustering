@@ -1,14 +1,22 @@
 """Customer segmentation: K-means vs DBSCAN vs hierarchical.
 
 Each algorithm clusters the standardized RFM features. We report internal
-metrics that need no labels (silhouette, Davies-Bouldin) and the Adjusted Rand
-Index against the planted segments to show which method recovers the truth.
+metrics that need no labels (silhouette, Davies-Bouldin) and — because this is
+synthetic — the Adjusted Rand Index against the planted segments to show which
+method recovers the true structure. Outputs a PCA scatter and a dendrogram,
+plus a per-cluster profile table for interpretation.
 """
 import json
 from pathlib import Path
 
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
+from scipy.cluster.hierarchy import dendrogram, linkage
 from sklearn.cluster import DBSCAN, AgglomerativeClustering, KMeans
+from sklearn.decomposition import PCA
 from sklearn.metrics import (adjusted_rand_score, davies_bouldin_score,
                              silhouette_score)
 from sklearn.preprocessing import StandardScaler
@@ -70,7 +78,22 @@ def main():
         {"true_k": int(k), "methods": results, "best": best,
          "profiles": profile.reset_index().to_dict(orient="records")},
         indent=2))
-    print(f"\nWrote {REPORTS/'metrics.json'}")
+
+    # PCA scatter coloured by best clustering
+    pcs = PCA(n_components=2, random_state=23).fit_transform(Xs)
+    fig, ax = plt.subplots(1, 2, figsize=(12, 5))
+    sc = ax[0].scatter(pcs[:, 0], pcs[:, 1], c=models[best], cmap="tab10",
+                       s=8, alpha=0.7)
+    ax[0].set_title(f"{best} clusters (PCA projection)")
+    ax[0].set_xlabel("PC1"); ax[0].set_ylabel("PC2")
+
+    Z = linkage(Xs[np.random.default_rng(23).choice(len(Xs), 200, replace=False)],
+                method="ward")
+    dendrogram(Z, ax=ax[1], no_labels=True, color_threshold=0)
+    ax[1].set_title("Hierarchical dendrogram (200-customer sample)")
+    fig.tight_layout()
+    fig.savefig(REPORTS / "clusters.png", dpi=110)
+    print(f"\nWrote {REPORTS/'metrics.json'} and {REPORTS/'clusters.png'}")
 
 
 if __name__ == "__main__":
