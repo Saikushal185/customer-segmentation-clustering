@@ -4,6 +4,7 @@ Each algorithm clusters the standardized RFM features. We report internal
 metrics that need no labels (silhouette, Davies-Bouldin) and the Adjusted Rand
 Index against the planted segments to show which method recovers the truth.
 """
+import json
 from pathlib import Path
 
 import pandas as pd
@@ -14,6 +15,7 @@ from sklearn.preprocessing import StandardScaler
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data" / "customers.csv"
+REPORTS = ROOT / "reports"
 FEATURES = ["recency_days", "frequency", "monetary",
             "tenure_months", "avg_basket"]
 
@@ -56,6 +58,19 @@ def main():
               f"{m['ari']:>7.3f}")
     best = max(results, key=lambda n: results[n]["ari"])
     print(f"\nBest match to true segments: {best} (ARI={results[best]['ari']})")
+
+    # Cluster profiles for the best method (means per feature)
+    df["cluster"] = models[best]
+    profile = df.groupby("cluster")[FEATURES].mean().round(1)
+    print("\nCluster profiles (" + best + "):")
+    print(profile.to_string())
+
+    REPORTS.mkdir(exist_ok=True)
+    (REPORTS / "metrics.json").write_text(json.dumps(
+        {"true_k": int(k), "methods": results, "best": best,
+         "profiles": profile.reset_index().to_dict(orient="records")},
+        indent=2))
+    print(f"\nWrote {REPORTS/'metrics.json'}")
 
 
 if __name__ == "__main__":
